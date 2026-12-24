@@ -1,9 +1,10 @@
-# Replace the domain before importing this file into ProxMenux.
+# Import the entire Compose file in ProxMenux OCI Manager.
 services:
   pyfleet:
     image: ghcr.io/diego0alonso/pyfleet:latest
+    shm_size: 128m
     environment:
-      PYFLEET_DOMAIN: bots.example.com
+      PYFLEET_LAN_IPS: auto
       DATA_DIR: /data
       VAULT_DIR: /vault
       BIND: 0.0.0.0

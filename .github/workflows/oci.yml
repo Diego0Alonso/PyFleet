@@ -41,6 +41,33 @@ jobs:
           done
           docker logs "$container"
           exit 1
+      - name: Check automatic LAN setup and restart
+        run: |
+          set -eu
+          volumes=$(mktemp -d)
+          mkdir "$volumes/data" "$volumes/vault"
+          container=$(docker run -d --init --security-opt=no-new-privileges \
+            --shm-size=128m -e PYFLEET_LAN_IPS=auto \
+            -v "$volumes/data:/data" -v "$volumes/vault:/vault" pyfleet:check)
+          trap 'docker rm -fv "$container"' EXIT
+          for boot in first second; do
+            ip=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' "$container")
+            cert=/vault/auto-https/$ip.crt
+            for attempt in {1..30}; do
+              if docker exec "$container" test -s "$cert"; then break; fi
+              sleep 1
+            done
+            docker cp "$container:$cert" "$volumes/$boot.crt"
+            curl --noproxy '*' --retry 5 --retry-connrefused -fsS --max-time 5 \
+              --cacert "$volumes/$boot.crt" "https://$ip:8080/healthz" | grep setup
+            docker exec "$container" sh -ec '
+              test "$(stat -c %u:%g:%a /data)" = 10001:10001:710
+              test "$(stat -c %u:%g:%a /vault)" = 10001:10001:700
+              test "$(stat -c %u:%a /vault/auto-https/lan.key)" = 10001:600
+              test "$(stat -f -c %T /dev/shm)" = tmpfs'
+            if [ "$boot" = first ]; then docker restart "$container"; fi
+          done
+          cmp "$volumes/first.crt" "$volumes/second.crt"
       - name: Publish to GHCR
         if: inputs.publish
         env:

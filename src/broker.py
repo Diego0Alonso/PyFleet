@@ -116,8 +116,16 @@ def reap_uid(uid):
 
 def main():
     os.umask(0o077)
-    os.chmod(ROOT, 0o710)
-    os.chmod("/vault", 0o700)
+    # New LXC volumes can mask the ownership from the image. Never recurse
+    # into project directories: their group IDs isolate individual services.
+    for path, mode in ((ROOT, 0o710), (Path("/vault"), 0o700)):
+        fd = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            if os.getenv("PYFLEET_LAN_IPS") == "auto":
+                os.fchown(fd, FLEET, FLEET)
+            os.fchmod(fd, mode)
+        finally:
+            os.close(fd)
     if DOCKER:
         docker_secrets()
     else:

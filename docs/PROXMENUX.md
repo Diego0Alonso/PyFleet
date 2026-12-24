@@ -33,11 +33,18 @@ On Linux AMD64, use `ghcr.io/diego0alonso/pyfleet:latest` in OCI Manager. The te
 
 ## Install with ProxMenux
 
-1. Edit [compose.proxmenux.yaml](../deploy/proxmox/compose.proxmenux.yaml) to set the HTTPS domain without a protocol. With a reverse proxy, preserve the Host header, forward WebSockets on `/ws`, and restrict the internal port to the proxy.
-2. For direct LAN access instead, remove `PYFLEET_DOMAIN`, set `PYFLEET_LAN_IPS` to a comma-separated list of private IPv4 addresses, and place `lan.crt` and `lan.key` in `/vault`. The certificate must include the addresses in its SAN. UID 10001 needs read access. The panel accepts clients from the same /24 subnet over HTTPS on port 8080.
-3. In **OCI manager Apps**, choose **Install an image that is not in the catalog** and paste the Compose configuration or load it from the node. Review the translated configuration before creating the LXC. See the [ProxMenux guide](https://proxmenux.com/en/docs/oci-manager/custom-image/).
-4. Mount `/data` for projects, browsers and state, and `/vault` for the encryption key and account. Both must be writable by UID and GID 10001. Start with 2 vCPUs, 2 GiB RAM and enough disk space for browser downloads. Adjust for your workload. See [storage and networking](https://proxmenux.com/en/docs/oci-manager/storage-network/).
-5. Restore both volumes before startup when migrating. For a fresh installation, open the domain or `https://LXC_IP:8080` from a trusted network and register the administrator. The first account closes registration.
-6. Upload [examples/playwright](../examples/playwright), select **Playwright + Chromium** and Python 3.12, and use `--estado /data/state.json` as the arguments. Run twice and check **Files → Persistent data**. The process stops after saving its state.
+1. In **OCI manager Apps**, choose **Install an image that is not in the catalog**. Paste the entire [Compose file](../deploy/proxmox/compose.proxmenux.yaml). Importing just the image name skips the LAN and shared memory settings.
+2. Check the preview for `shm_size: 128m` (a private tmpfs at `/dev/shm`), `PYFLEET_LAN_IPS: auto` and two independent managed volumes at `/data` and `/vault`. Use an unprivileged LXC with 2 cores, 2 GiB of RAM and a private IPv4 address on `eth0` via DHCP or static configuration. If the preview drops the shared memory mount, update ProxMenux before installing.
+3. Start the LXC. From a trusted device on the same /24, open **https://LXC_IP:8080** and register immediately. The first account becomes administrator. The self-signed certificate will trigger a browser warning. Verify the certificate fingerprint through a trusted channel before entering credentials.
 
-The default image command requires private tmpfs storage at `/dev/shm`. For native isolation on an LXC supporting private mounts, run `/usr/bin/setpriv --no-new-privs /usr/local/bin/python -I /app/broker.py` without `--docker`. Verify compatibility on the target node and use trusted code and dependencies.
+### What happens at startup
+
+ProxMenux mounts shared memory. PyFleet assigns only the two volume roots to UID and GID 10001. It waits up to 60 seconds for a private address, then stores a unique key and certificate in `/vault/auto-https`. No host script is needed for HTTPS. The notes and tags helper is optional.
+
+Reserve the DHCP address. Restart the LXC after an IP change. At startup PyFleet issues a certificate for the detected address if needed and renews generated certificates with less than 30 days left. Restart at least once during that window. A complete `/vault/lan.crt` and `/vault/lan.key` pair overrides automatic certificates. Manage that pair yourself, including its IP SAN, validity and read permissions for UID 10001.
+
+Restore both volumes before starting a migration. For a reverse proxy, remove `PYFLEET_LAN_IPS`, set `PYFLEET_DOMAIN` to the public hostname and forward Host and WebSockets on `/ws`. Restrict the HTTP backend to the proxy.
+
+### Check the installation
+
+Upload [examples/playwright](../examples/playwright), select **Playwright + Chromium** and Python 3.12, and use `--estado /data/state.json` as the arguments. Run twice and check **Files → Persistent data**. The process stops after saving its state.

@@ -16,6 +16,7 @@ from pathlib import Path
 from tornado import ioloop, web, websocket
 
 import manager
+import lan_https
 from security import Vault, VAULT, provision
 
 WEB = Path(__file__).parent / "web"
@@ -328,13 +329,18 @@ async def main():
     if hosts:
         if domain:
             raise ValueError("Choose LAN access or an HTTPS proxy")
+        if hosts == "auto":
+            hosts = await lan_https.address()
+            cert, key = lan_https.certificate(VAULT.parent, hosts)
+        else:
+            cert, key = VAULT.parent / "lan.crt", VAULT.parent / "lan.key"
         for host in hosts.split(","):
             ip = ipaddress.IPv4Address(host.strip())
             if not ip.is_private:
                 raise ValueError("A private address is required")
             lan[f"{ip}:{port}"] = ipaddress.ip_network(f"{ip}/24", strict=False)
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.load_cert_chain(VAULT.parent / "lan.crt", VAULT.parent / "lan.key")
+        tls.load_cert_chain(cert, key)
     fleet = Fleet(Vault() if VAULT.exists() else None, domain, lan)
     server = fleet.listen(port, os.getenv("BIND", "127.0.0.1"), ssl_options=tls, max_body_size=manager.LIMIT + 4 * 1024**2, max_buffer_size=manager.LIMIT + 5 * 1024**2)
     done = asyncio.Event()

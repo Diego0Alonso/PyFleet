@@ -14,7 +14,7 @@ RUN set -eu; \
     ln -s "$(uv python find --managed-python 3.12)" /usr/local/bin/python3.12; \
     python3.12 --version; \
     apt-get update; \
-    apt-get install -y --no-install-recommends util-linux libatomic1 chromium chromium-driver ffmpeg ${EXTRA_APT_PACKAGES}; \
+    apt-get install -y --no-install-recommends openssl util-linux libatomic1 chromium chromium-driver ffmpeg ${EXTRA_APT_PACKAGES}; \
     python -m venv /tmp/pw; \
     /tmp/pw/bin/pip install --no-cache-dir 'playwright>=1.50,<2'; \
     /tmp/pw/bin/python -m playwright install-deps chromium; \
