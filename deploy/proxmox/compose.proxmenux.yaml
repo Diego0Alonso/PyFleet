@@ -1,0 +1,19 @@
+# Replace the domain before importing this file into ProxMenux.
+services:
+  pyfleet:
+    image: ghcr.io/diego0alonso/pyfleet:latest
+    environment:
+      PYFLEET_DOMAIN: bots.example.com
+      DATA_DIR: /data
+      VAULT_DIR: /vault
+      BIND: 0.0.0.0
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    volumes:
+      - proyectos:/data
+      - claves:/vault
+    restart: unless-stopped
+volumes:
+  proyectos:
+  claves:

@@ -1,0 +1,54 @@
+# Configuración, usuarios, proyectos y claves locales
+.env
+.env.*
+!.env.example
+.vault/
+vault/
+data/
+secrets/
+admin.json
+service.json
+*.key
+*.crt
+*.pem
+*.p12
+*.pfx
+compose.override.y*ml
+compose.lan.y*ml
+
+# Python y herramientas de desarrollo
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+.deps/
+.wheels/
+*.whl
+
+# Entregas, registros y pruebas privadas
+/tests/
+private-test/
+Abrir-PyFleet.cmd
+*.log
+*.tar
+*.tar.*
+*.tgz
+*.zip
+*.bak
+*.tmp
+*.sqlite*
+*.db
+
+# Editores y sistema
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

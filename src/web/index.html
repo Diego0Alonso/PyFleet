@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyFleet · Python services</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/i18n.js"></script>
+<script defer src="/app.js"></script>
+<header><div class="wrap">
+<svg width="37" height="37" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+<rect width="40" height="40" rx="11" fill="#6854df"/>
+<path d="m11 10 6 6-6 6m10 0h8M7 27q5 6 13 2 7 4 13-2" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<strong>PyFleet</strong><span id="version"></span><small id="connection">Connecting…</small><select id="language" aria-label="Language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select><button class="secondary" id="logout">Sign out</button>
+</div></header>
+<main class="wrap">
+<div class="heading"><h1>Services</h1><span id="summary"></span><button id="add">＋ New service</button></div>
+<p id="error" role="alert" hidden></p>
+<section id="empty">
+<svg viewBox="0 0 380 200" width="340" aria-hidden="true">
+<circle cx="190" cy="105" r="91" fill="#eeeafe"/>
+<path d="M42 79h58m-39-10h20m192-8h58m-36-10h17" stroke="#ccc4f7" stroke-width="6" stroke-linecap="round"/>
+<g stroke="#302865" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#fff" d="M105 124V68h48v56M99 68h60m-36 0V43h10v25"/>
+<path d="M117 82h5m13 0h5m-23 12h5m13 0h5"/>
+<rect x="161" y="84" width="51" height="38" rx="4" fill="#faaf56"/>
+<path d="M174 94v16m12-16v16m12-16v16"/>
+<rect x="212" y="84" width="58" height="38" rx="4" fill="#9e8af5"/>
+<rect x="184" y="46" width="59" height="38" rx="4" fill="#6551d8"/>
+<path d="m200 58 7 7-7 7m15 0h12" stroke="white"/>
+<path fill="#705ce2" d="M81 119h188l12-14h28l-32 56H112z"/>
+<path d="M94 140h191" stroke="#302865"/>
+<path d="M53 157q14 12 28 0 14 12 28 0 14 12 28 0 14 12 28 0 14 12 28 0 14 12 28 0 14 12 28 0 14 12 28 0 14 12 28 0 14 12 28 0v16H53" stroke="#398eb1" fill="#fff"/>
+<path d="M117 178h35m21 0h79" stroke="#9cdaeb"/>
+</g></svg>
+<h2>Upload your first service</h2>
+<p>Choose a Python script or an entire project.<br>Start it here and follow its console output.</p>
+<button id="upload">Upload project</button><small>.py files, folder or ZIP · Up to 100 MiB</small>
+</section>
+<div id="workspace" hidden>
+<nav id="list" aria-label="Services"></nav>
+<section id="detail">
+<div class="bar"><div><h2 id="name"></h2><code id="entry"></code></div><div class="actions">
+<button id="restart" class="secondary">Restart</button>
+<button id="toggle">Start</button></div></div>
+<div id="metrics"><span id="cpu"></span><span id="ram"></span></div>
+<div id="tabs"><button data-view="console">Console</button><button data-view="editor">Files</button><button data-view="settings">Settings</button></div>
+<div id="console" class="terminal"><div class="bar"><b>›_ &nbsp; Console</b><span id="time"></span><button id="pause">Pause output</button></div>
+<pre id="logs" tabindex="0"></pre>
+<form id="stdin"><input id="line" maxlength="4096" placeholder="Send to program (stdin)" aria-label="Program input" autocomplete="off"><button>Send</button></form></div>
+<div id="editor" hidden>
+<div class="bar"><select aria-label="Location" id="area"><option value="src">Code</option><option value="storage">Persistent data</option></select><select id="paths" aria-label="File"></select><button id="newFile" class="secondary">New file</button></div>
+<textarea id="code" aria-label="Code" spellcheck="false" autocapitalize="off" wrap="off"></textarea>
+<div class="bar"><button id="deleteFile" class="stop">Delete</button><button id="saveFile">Save file</button></div>
+</div>
+<template id="runtime">
+<div class="runtime">
+<b>Runtime</b>
+<div class="pair"><label>Profile<select name="profile"></select></label><label>Python<select name="version"></select></label></div>
+<small class="hint"></small>
+<fieldset hidden><legend>Approved packages</legend></fieldset>
+<label>Arguments (optional)<input name="args" maxlength="8192" placeholder="Example: --config /data/config.json"></label>
+<small>Paths starting with /data/ point to this service’s persistent storage. Quote paths containing spaces. Use Secrets for private files.</small>
+</div>
+</template>
+<form id="settings" hidden>
+<label><input type="checkbox" id="boot"> Start when PyFleet starts</label>
+<label><input type="checkbox" id="retry"> Restart on failure</label>
+<div class="credentials"></div>
+<button>Save settings</button>
+</form>
+<p role="status" hidden id="notice"></p>
+</section></div>
+</main>
+<dialog><form id="create">
+<div class="bar"><h2>New service</h2><button class="secondary" type="button" id="close" aria-label="Close">×</button></div>
+<div class="pick"><button type="button" class="secondary" id="choose">Files or ZIP</button>
+<button type="button" class="secondary" id="folder">Folder</button><small id="selection">Select up to 100 MiB</small></div>
+<input type="file" multiple hidden id="files"><input type="file" webkitdirectory multiple hidden id="directory">
+<label>Name<input required maxlength="70" id="title" placeholder="My bot"></label>
+<label>Entry point<input id="entrypoint" placeholder="Automatic · main.py"></label>
+<label><input type="checkbox" id="start" checked> Start after creation</label>
+<label><input type="checkbox" id="auto"> Start when PyFleet starts</label>
+<label><input type="checkbox" id="recover"> Restart on failure</label>
+<p>Only run trusted code. All services share the container.</p>
+<p id="warning" role="alert" hidden></p>
+<div class="credentials"></div>
+<button id="save">Create service</button>
+</form></dialog>
+</html>

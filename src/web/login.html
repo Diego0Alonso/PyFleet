@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · PyFleet</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/i18n.js"></script>
+<script defer src="/login.js"></script>
+<main class="login">
+<section>
+<div class="brand"><svg width="42" height="42" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+<rect width="40" height="40" rx="11" fill="#6854df"/>
+<path d="m11 10 6 6-6 6m10 0h8M7 27q5 6 13 2 7 4 13-2" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<strong>PyFleet</strong><select id="language" aria-label="Language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
+<h1>Sign in</h1>
+<form method="post" action="/{{mode}}" data-minimum="{{minimum}}">
+<p id="intro" hidden>This account will manage your PyFleet services. Registration closes when you create it.</p>
+<label>Username<input name="username" autocomplete="username" required maxlength="80" autofocus></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+<label id="repeat" hidden>Confirm password<input name="confirm" type="password" autocomplete="new-password" disabled maxlength="256"></label>
+<p role="alert" hidden></p>
+<button>Sign in</button>
+</form>
+</section>
+</main>
+</html>

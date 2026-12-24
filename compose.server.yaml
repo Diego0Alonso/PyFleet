@@ -1,0 +1,33 @@
+services:
+  panel:
+    build: .
+    image: pyfleet:local
+    init: true
+    restart: unless-stopped
+    environment:
+      PYFLEET_DOMAIN: ${PYFLEET_DOMAIN:?Configura PYFLEET_DOMAIN en .env}
+    volumes:
+      - proyectos:/data
+      - claves:/vault
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PYFLEET_DOMAIN: ${PYFLEET_DOMAIN:?Configura PYFLEET_DOMAIN en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+      - configuracion:/config
+    depends_on: [panel]
+volumes:
+  proyectos:
+  claves:
+  certificados:
+  configuracion:

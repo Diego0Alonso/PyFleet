@@ -1,0 +1,53 @@
+name: PyFleet OCI
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested image to GHCR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          docker build --pull --platform linux/amd64 --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t pyfleet:check .
+      - name: Verify GHCR description
+        run: |
+          description=$(docker image inspect pyfleet:check --format '{{ index .Config.Labels "org.opencontainers.image.description" }}')
+          test -n "$description" && test "$description" != '<no value>' || exit 1
+          echo "$description"
+      - name: Check panel startup
+        run: |
+          container=$(docker run -d --init --security-opt=no-new-privileges pyfleet:check)
+          trap 'docker rm -fv "$container"' EXIT
+          for attempt in {1..20}; do
+            if docker exec "$container" python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/healthz", timeout=2).close()'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$container"
+          exit 1
+      - name: Publish to GHCR
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in "$GITHUB_SHA" latest; do
+            docker tag pyfleet:check "$IMAGE:$tag"
+            docker push --platform linux/amd64 "$IMAGE:$tag"
+          done
