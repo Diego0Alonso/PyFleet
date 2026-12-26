@@ -1,0 +1,67 @@
+{
+  "kind": "proxmenux.oci-template",
+  "catalog_ui": {
+    "title": {"en_US": "PyFleet"},
+    "tagline": {
+      "en_US": "Manage Python bots and services with live logs and encrypted service backups.",
+      "es_ES": "Gestiona bots y servicios de Python con consola en vivo y copias cifradas."
+    },
+    "category": "ai",
+    "repository": "https://github.com/Diego0Alonso/PyFleet",
+    "documentation": "https://github.com/Diego0Alonso/PyFleet/blob/main/docs/PROXMENUX.es.md"
+  },
+  "container_contract": {
+    "service_name": "pyfleet",
+    "container_name": "pyfleet",
+    "image": {"reference": "ghcr.io/diego0alonso/pyfleet:latest"},
+    "ports": [{"container_port": 8080, "protocol": "tcp"}],
+    "environment": [
+      {"name": "PYFLEET_LAN_IPS", "example": "auto"}
+    ],
+    "volumes": [
+      {"container_path": "/data", "managed_volume": {"backup": true, "default_size_gb": 8}},
+      {"container_path": "/vault", "managed_volume": {"backup": true, "default_size_gb": 1}}
+    ],
+    "restart": "unless-stopped"
+  },
+  "first_run": {
+    "endpoints": [
+      {"label": "PyFleet", "scheme": "https", "port": 8080, "path": "/", "source": "official-container-documentation"}
+    ],
+    "credentials": []
+  },
+  "proxmox": {
+    "defaults": {
+      "unprivileged": true,
+      "cores": 2,
+      "memory_mb": 2048,
+      "rootfs_size_gb": 8,
+      "rootfs_storage": "local-zfs",
+      "volume_storage": "local-zfs",
+      "ipv4": "dhcp",
+      "onboot": true
+    },
+    "installer_profile": {
+      "volume_owner": {"uid": 10001, "gid": 10001},
+      "tmpfs_mounts": [
+        {
+          "id": "compose-shm",
+          "container_path": "/dev/shm",
+          "default_size_mb": 128,
+          "minimum_size_mb": 1,
+          "size_prompt": "Size of /dev/shm in MiB",
+          "mount_options": ["rw", "nosuid", "nodev"]
+        }
+      ],
+      "startup_healthcheck": {
+        "scheme": "https",
+        "port": 8080,
+        "path": "/healthz",
+        "timeout_seconds": 180,
+        "request_timeout_seconds": 10,
+        "stability_seconds": 5,
+        "verify_tls": false
+      }
+    }
+  }
+}

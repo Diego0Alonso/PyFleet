@@ -35,7 +35,7 @@ Para Linux AMD64, usa `ghcr.io/diego0alonso/pyfleet:latest` en OCI Manager. La p
 
 ## Instalación con ProxMenux
 
-1. En **OCI manager Apps**, elige **Install an image that is not in the catalog** y selecciona la entrada por imagen. Pega `ghcr.io/diego0alonso/pyfleet:latest`.
+1. Guarda [oci-compose.json](../deploy/proxmox/oci-compose.json) en el nodo. En **OCI manager Apps**, selecciona la instalación fuera del catálogo y **Leer un oci-compose desde este host**. Indica la ruta del JSON. La plantilla usa HTTPS en el puerto 8080, comprueba `/healthz` y solicita 128 MiB de memoria compartida. Revisa el almacenamiento propuesto (`local-zfs`), los tamaños de los volúmenes y el arranque automático antes de confirmar. Como alternativa, usa la entrada por imagen con `ghcr.io/diego0alonso/pyfleet:latest`.
 2. Revisa que aparezcan los dos volúmenes persistentes `/data` y `/vault`. Usa un LXC sin privilegios con 2 núcleos, 2 GiB de RAM y una IPv4 privada en `eth0`, por DHCP o estática. Si tu versión omite los volúmenes o impide montar la memoria compartida, importa el [Compose](../deploy/proxmox/compose.proxmenux.yaml) con `shm_size: 128m`.
 3. Arranca el LXC. Desde un equipo de confianza en la misma subred /24, abre **https://IP_DEL_LXC:8080** y regístrate enseguida. La primera cuenta será administradora. El navegador mostrará una advertencia por el certificado autofirmado. Comprueba su huella por un canal de confianza antes de introducir credenciales.
 
