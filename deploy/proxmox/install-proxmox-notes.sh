@@ -6,7 +6,7 @@ for exe in pct lxc-info nsenter ip python3 systemctl; do command -v "$exe" >/dev
 cd "$(dirname "$0")"
 root=/usr/local/lib/pyfleet-notes
 install -d -m 755 "$root"
-for file in proxmox_sync.py proxmox-notes.html proxmox-notes-oci.html; do
+for file in proxmox_sync.py proxmox-notes.html; do
     install -m 644 "$file" "$root/$file"
 done
 cat > /etc/systemd/system/pyfleet-notes.service <<'UNIT'

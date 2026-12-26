@@ -20,11 +20,32 @@ DOCKER = "--docker" in sys.argv[1:]
 SECRET_FD = 198
 
 
+def in_lxc():
+    return os.environ.get("container") == "lxc" or Path("/dev/.lxc-boot-id").is_file()
+
+
+def ensure_shared_memory(lxc):
+    # Only accept a memory-backed filesystem. Never write secrets to rootfs.
+    def mounted():
+        return any(row.split()[4] == "/dev/shm" and " - tmpfs " in row
+                   for row in Path("/proc/self/mountinfo").read_text().splitlines())
+
+    if mounted():
+        return
+    if lxc:
+        shm = Path("/dev/shm")
+        shm.mkdir(exist_ok=True)
+        if shm.is_symlink() or shm.is_mount() or any(shm.iterdir()):
+            raise RuntimeError("Expected an empty /dev/shm mount point")
+        subprocess.run(["/usr/bin/mount", "-t", "tmpfs", "-o",
+                        "size=128m,mode=1777,nosuid,nodev,noexec", "tmpfs", "/dev/shm"],
+                       check=False)
+        if mounted():
+            return
+    raise RuntimeError("Missing tmpfs on /dev/shm. Import compose.proxmenux.yaml or configure shared memory.")
+
+
 def docker_secrets():
-    # Docker mounts /dev/shm as tmpfs. Never put cleartext on the image layer.
-    mounts = Path("/proc/self/mountinfo").read_text().splitlines()
-    if not any(row.split()[4] == "/dev/shm" and " - tmpfs " in row for row in mounts):
-        raise RuntimeError("Docker requires tmpfs on /dev/shm")
     link = f"/proc/self/fd/{SECRET_FD}"
     if SECRET_DIR.is_symlink():
         if os.readlink(SECRET_DIR) != link:
@@ -116,6 +137,11 @@ def reap_uid(uid):
 
 def main():
     os.umask(0o077)
+    lxc = in_lxc()
+    if DOCKER:
+        ensure_shared_memory(lxc)
+        if lxc and not os.getenv("PYFLEET_DOMAIN"):
+            os.environ.setdefault("PYFLEET_LAN_IPS", "auto")
     # New LXC volumes can mask the ownership from the image. Never recurse
     # into project directories: their group IDs isolate individual services.
     for path, mode in ((ROOT, 0o710), (Path("/vault"), 0o700)):

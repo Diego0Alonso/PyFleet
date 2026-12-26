@@ -44,9 +44,9 @@
 <button id="toggle">Start</button></div></div>
 <div id="metrics"><span id="cpu"></span><span id="ram"></span></div>
 <div id="tabs"><button data-view="console">Console</button><button data-view="editor">Files</button><button data-view="settings">Settings</button></div>
-<div id="console" class="terminal"><div class="bar"><b>›_ &nbsp; Console</b><span id="time"></span><button id="pause">Pause output</button></div>
+<div id="console" class="terminal"><div class="bar"><b>›_ &nbsp; Console</b><span id="time"></span><button id="commands" aria-controls="stdin">Hide input</button><button id="pause">Pause output</button></div>
 <pre id="logs" tabindex="0"></pre>
-<form id="stdin"><input id="line" maxlength="4096" placeholder="Send to program (stdin)" aria-label="Program input" autocomplete="off"><button>Send</button></form></div>
+<form id="stdin"><input id="line" maxlength="4096" placeholder="Write command" aria-label="Write command" autocomplete="off"><button>Send</button></form></div>
 <div id="editor" hidden>
 <div class="bar"><select aria-label="Location" id="area"><option value="src">Code</option><option value="storage">Persistent data</option></select><select id="paths" aria-label="File"></select><button id="newFile" class="secondary">New file</button></div>
 <textarea id="code" aria-label="Code" spellcheck="false" autocapitalize="off" wrap="off"></textarea>
@@ -68,13 +68,26 @@
 <div class="credentials"></div>
 <button>Save settings</button>
 </form>
+<form id="migration" hidden>
+<h3>Service migration</h3>
+<p>Stop the service and save changes first. Includes all project files, persistent data, settings, variables and secrets. Up to 100 MiB.</p>
+<label>Administrator password<input id="adminPassword" type="password" autocomplete="current-password" required maxlength="256"></label>
+<div class="pair">
+<label>Migration password<input id="exportPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+<label>Confirm password<input id="confirmPassword" type="password" autocomplete="new-password" required maxlength="256"></label>
+</div>
+<small>Use at least 12 characters. Keep this password to restore the file under New service.</small>
+<button class="secondary">Export encrypted service</button>
+<p id="migrationError" role="alert" hidden></p>
+</form>
 <p role="status" hidden id="notice"></p>
 </section></div>
 </main>
 <dialog><form id="create">
 <div class="bar"><h2>New service</h2><button class="secondary" type="button" id="close" aria-label="Close">×</button></div>
 <div class="pick"><button type="button" class="secondary" id="choose">Files or ZIP</button>
-<button type="button" class="secondary" id="folder">Folder</button><small id="selection">Select up to 100 MiB</small></div>
+<button type="button" class="secondary" id="folder">Folder</button>
+<button type="button" class="secondary" id="importService">Restore .pyfleet</button><small id="selection">Select up to 100 MiB</small></div>
 <input type="file" multiple hidden id="files"><input type="file" webkitdirectory multiple hidden id="directory">
 <label>Name<input required maxlength="70" id="title" placeholder="My bot"></label>
 <label>Entry point<input id="entrypoint" placeholder="Automatic · main.py"></label>
@@ -85,5 +98,13 @@
 <p id="warning" role="alert" hidden></p>
 <div class="credentials"></div>
 <button id="save">Create service</button>
+</form>
+<form id="restore" hidden>
+<div class="bar"><h2>Restore service</h2><button class="secondary" type="button" id="back">Back</button></div>
+<p>Only restore trusted backups. Creates a separate, stopped service and keeps its startup settings.</p>
+<label>Migration file<input id="backup" type="file" accept=".pyfleet" required></label>
+<label>Migration password<input id="restorePassword" type="password" autocomplete="off" required minlength="12" maxlength="256"></label>
+<p role="alert" id="restoreError" hidden></p>
+<button>Restore service</button>
 </form></dialog>
 </html>

@@ -53,6 +53,7 @@ async function api(path, data) {
     body: data instanceof Blob ? data : data ? JSON.stringify(data) : undefined
   })
   if (res.status===401) expire()
+  if (res.ok && res.headers.get('Content-Type')==='application/octet-stream') return res.blob()
   const result = await res.json()
   if (!res.ok) throw Error(translateMessage(result.error) || t('Could not complete the operation'))
   return result
@@ -90,6 +91,18 @@ async function action(task) {
   finally { busy = false; if (activeService) controls(activeService) }
 }
 $('restart').onclick = ()=>action('restart')
+function commandVisibility(hidden) {
+  $('stdin').hidden = hidden
+  $('commands').textContent = t(hidden ? 'Show input' : 'Hide input')
+  $('commands').setAttribute('aria-expanded',String(!hidden))
+}
+let hideCommands = false
+try { hideCommands = localStorage.getItem('pyfleet.hideCommands')==='true' } catch {}
+commandVisibility(hideCommands)
+$('commands').onclick = ()=>{
+  commandVisibility(!$('stdin').hidden)
+  try { localStorage.setItem('pyfleet.hideCommands',String($('stdin').hidden)) } catch {}
+}
 $('pause').onclick = ()=>{
   paused = !paused
   $('pause').textContent = paused ? t('Resume output') : t('Pause output')
@@ -242,6 +255,9 @@ $('stdin').onsubmit = e=>{
 function show(next) {
   if (next !== view && !discard()) return
   view = next
+  $('migration').hidden = view!=='settings'
+  $('migration').reset()
+  message('migrationError')
   message('notice')
   for (const button of document.querySelectorAll('#tabs button')) {
     const chosen = button.dataset.view===view
@@ -296,7 +312,7 @@ async function editFiles(body, path) {
       if (!paths.length) {
         opened = null
         $('code').value = original = ''
-        return message('notice',t('This folder is empty. Create a file or reopen persistent data after starting the service.'))
+        return message('notice',t('No editable code files here. Only UTF-8 source files up to 1 MiB are shown.'))
       }
       if (!paths.includes(path)) path = paths[0]
     }
@@ -311,7 +327,7 @@ async function editFiles(body, path) {
     if (body && body.op!=='list') message('notice',t('Project updated. Restart the service to apply changes.'))
   } catch(err) {
     if (!valid()) return
-    if (body && body.op!=='list') {
+    if (opened && body && body.op!=='list') {
       $('code').disabled = $('saveFile').disabled = false
       $('deleteFile').disabled = area==='src' && opened===activeService.entry
     } else {
@@ -337,6 +353,51 @@ $('newFile').onclick = ()=>{
 $('deleteFile').onclick = ()=>{
   if (confirm(t('Delete ')+opened+t(' and its changes?'))) editFiles({op:'delete',path:opened},activeService.entry)
 }
+$('migration').onsubmit = async e=>{
+  e.preventDefault()
+  const form = e.target
+  const id = current
+  const password = $('exportPassword').value
+  if (password!==$('confirmPassword').value) return message('migrationError',t('Passwords do not match.'))
+  const button = form.querySelector('button')
+  button.disabled = true
+  message('migrationError')
+  try {
+    const blob = await api('/'+id+'/export',{admin:$('adminPassword').value,password})
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = id+'.pyfleet'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    if (current===id) form.reset()
+  } catch(err) { if (current===id) message('migrationError',err.message) }
+  finally { button.disabled = false }
+}
+
+function restoreMode(enabled) {
+  $('create').hidden = enabled
+  $('restore').hidden = !enabled
+  $('restore').reset()
+  message('restoreError')
+}
+$('importService').onclick = ()=>restoreMode(true)
+$('back').onclick = ()=>restoreMode(false)
+dialog.onclose = ()=>restoreMode(false)
+$('restore').onsubmit = async e=>{
+  e.preventDefault()
+  const file = $('backup').files[0]
+  if (file.size>100*1024**2+64) return message('restoreError',t('Maximum 100 MiB per project'))
+  const button = e.target.querySelector(':scope > button')
+  button.disabled = true
+  message('restoreError')
+  try {
+    const service = await api('/restore',projectUpload({password:$('restorePassword').value},[file]))
+    dialog.close()
+    select(service.id)
+  } catch(err) { message('restoreError',err.message) }
+  finally { button.disabled = false }
+}
+
 function expire() {
   window.onbeforeunload = null
   location.replace('/')

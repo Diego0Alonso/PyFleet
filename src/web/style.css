@@ -41,10 +41,10 @@ nav small{margin-top:6px;font-weight:400}
 code{display:block;margin-top:6px;overflow-wrap:anywhere}
 .secondary,.stop{background:#f0eefb;color:#503bbe}
 .stop{color:#b72740;background:#ffebef}
-.terminal{background:#171a2b;color:#dfe5ff;border-radius:12px;margin-top:24px}
-.terminal .bar{padding:10px 16px;border-bottom:1px solid #ffffff21;font-size:14px}
-#pause{background:#2c3149;padding:7px 10px;font-size:13px}
-#time{margin-right:auto;color:#aeb6d6}
+.terminal{border:1px solid #dfe2ee;border-radius:12px;margin-top:24px}
+.terminal .bar{padding:10px 16px;border-bottom:1px solid #dfe2ee;font-size:14px}
+#commands,#pause{background:#f5f6fb;color:#414860;padding:7px 10px;font-size:13px}
+#time{margin-right:auto;color:#62697f}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;height:50vh;padding:18px;font:14px/1.7 Consolas,monospace}
 dialog{width:min(440px,94vw);padding:26px;color:inherit}
 dialog::backdrop{background:#16193177}
@@ -72,9 +72,14 @@ pre{height:42vh}
 #tabs button{background:white;color:#646982;border-radius:0;border-bottom:3px solid transparent;padding:12px}
 #tabs [aria-pressed=true]{color:#513dc6;border-color:#6854df}
 #console{margin-top:0}
-#stdin{padding:10px 16px;border-top:1px solid #ffffff21}
-#stdin input{background:transparent;color:white;border:none;margin:0;padding:8px;min-width:0;font-family:Consolas,monospace}
-#stdin input::placeholder{color:#bfc6dc}
+#stdin{padding:10px 16px;border-top:1px solid #dfe2ee}
+#stdin input{background:transparent;color:inherit;border:none;margin:0;padding:8px;min-width:0;font-family:Consolas,monospace}
+#stdin input::placeholder{color:#62697f}
+#stdin input:focus{outline:none;box-shadow:none;background:#f5f6fb}
+#migration{margin-top:24px;border-top:1px solid #dfe2ee}
+#migration .pair label{flex:1;min-width:0}
+#migration small,#migration button,#restore button[type=submit],#restore>button{margin-top:14px}
+#migrationError,#restoreError{color:#ac263d}
 #stdin button{padding:8px 14px}
 #logs,#code{height:clamp(220px,37vh,520px)}
 #code{width:100%;background:#171a2b;color:#e7edff;border-radius:10px;margin:14px 0;padding:18px;resize:vertical;font:15px/1.55 Consolas,monospace;tab-size:4}

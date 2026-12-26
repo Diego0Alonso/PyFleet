@@ -47,7 +47,7 @@ jobs:
           volumes=$(mktemp -d)
           mkdir "$volumes/data" "$volumes/vault"
           container=$(docker run -d --init --security-opt=no-new-privileges \
-            --shm-size=128m -e PYFLEET_LAN_IPS=auto \
+            --shm-size=128m -e container=lxc \
             -v "$volumes/data:/data" -v "$volumes/vault:/vault" pyfleet:check)
           trap 'docker rm -fv "$container"' EXIT
           for boot in first second; do

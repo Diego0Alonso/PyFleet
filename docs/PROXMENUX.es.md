@@ -4,7 +4,9 @@
 
 PyFleet se puede instalar en un LXC de aplicación con su propia IP, dos volúmenes y Python como proceso principal. No necesitas Docker dentro de Proxmox ni acceso al socket Docker.
 
-## Notas y etiquetas automáticas para OCI y Docker
+## Notas de Docker y etiquetas opcionales
+
+ProxMenux conserva el control de las notas OCI. El asistente de PyFleet solo genera fichas en Docker y mantiene las etiquetas en ambos modos.
 
 Copia el proyecto al nodo Proxmox y ejecuta una sola vez desde su carpeta como root, antes o después de instalar PyFleet.
 
@@ -33,13 +35,13 @@ Para Linux AMD64, usa `ghcr.io/diego0alonso/pyfleet:latest` en OCI Manager. La p
 
 ## Instalación con ProxMenux
 
-1. En **OCI manager Apps**, elige **Install an image that is not in the catalog**. Pega el [Compose completo](../deploy/proxmox/compose.proxmenux.yaml). Si importas solo el nombre de la imagen, se omiten los ajustes de red y memoria compartida.
-2. Comprueba que la vista previa incluya `shm_size: 128m` (tmpfs privado en `/dev/shm`), `PYFLEET_LAN_IPS: auto` y dos volúmenes administrados independientes en `/data` y `/vault`. Usa un LXC sin privilegios con 2 núcleos, 2 GiB de RAM y una IPv4 privada en `eth0`, por DHCP o estática. Si falta el montaje de memoria compartida, actualiza ProxMenux antes de instalar.
+1. En **OCI manager Apps**, elige **Install an image that is not in the catalog** y selecciona la entrada por imagen. Pega `ghcr.io/diego0alonso/pyfleet:latest`.
+2. Revisa que aparezcan los dos volúmenes persistentes `/data` y `/vault`. Usa un LXC sin privilegios con 2 núcleos, 2 GiB de RAM y una IPv4 privada en `eth0`, por DHCP o estática. Si tu versión omite los volúmenes o impide montar la memoria compartida, importa el [Compose](../deploy/proxmox/compose.proxmenux.yaml) con `shm_size: 128m`.
 3. Arranca el LXC. Desde un equipo de confianza en la misma subred /24, abre **https://IP_DEL_LXC:8080** y regístrate enseguida. La primera cuenta será administradora. El navegador mostrará una advertencia por el certificado autofirmado. Comprueba su huella por un canal de confianza antes de introducir credenciales.
 
 ### Qué ocurre al arrancar
 
-ProxMenux monta la memoria compartida. PyFleet asigna el UID y GID 10001 solo a la raíz de ambos volúmenes. Espera hasta 60 segundos a que haya una dirección privada y guarda una clave y un certificado propios en `/vault/auto-https`. HTTPS funciona sin instalar scripts en el nodo. El asistente de notas y etiquetas es opcional.
+PyFleet detecta LXC, activa HTTPS en la red local y reutiliza el tmpfs de `/dev/shm`. Si falta, intenta montarlo y detiene el arranque si no puede proteger los secretos en memoria. PyFleet asigna el UID y GID 10001 solo a la raíz de ambos volúmenes. Espera hasta 60 segundos a que haya una dirección privada y guarda una clave y un certificado propios en `/vault/auto-https`. HTTPS funciona sin instalar scripts en el nodo. El asistente de notas y etiquetas es opcional.
 
 Reserva la dirección DHCP. Si cambia la IP, reinicia el LXC. Al arrancar, PyFleet emite un certificado para la dirección detectada si hace falta y renueva los certificados generados cuando quedan menos de 30 días. Reinicia al menos una vez durante ese plazo. Si proporcionas `/vault/lan.crt` y `/vault/lan.key`, tendrán prioridad. En ese caso, gestiona su renovación, la IP en el SAN y los permisos de lectura para el UID 10001.
 
@@ -47,4 +49,4 @@ Si migras, restaura ambos volúmenes antes de arrancar. Para usar un proxy inver
 
 ### Comprobar la instalación
 
-Sube [examples/playwright](../examples/playwright), selecciona **Playwright + Chromium**, Python 3.12 y escribe `--estado /data/estado.json` en Argumentos y ejecútalo dos veces. En **Archivos → Datos persistentes** comprueba que `estado.json` indica dos ejecuciones. Este ejemplo termina al guardar el archivo. Un estado detenido con código cero es normal.
+Sube [examples/playwright](../examples/playwright), selecciona **Playwright + Chromium**, Python 3.12 y escribe `--estado /data/estado.json` en Argumentos y ejecútalo dos veces. En **Consola** comprueba que el valor de `runs` pasa de 1 a 2. Este ejemplo termina al guardar el archivo. Un estado detenido con código cero es normal.

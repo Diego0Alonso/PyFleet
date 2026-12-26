@@ -94,10 +94,10 @@ def address(net, interfaces):
 
 
 def render(ct, mode, ip):
-    name = "proxmox-notes-oci.html" if mode == "oci" else "proxmox-notes.html"
+    name = "proxmox-notes.html"
     template = (BASE/name).read_text(encoding="utf8").strip()
     values = dict(ID=ct, URL=f"https://{ip}:8080", IMAGE="pyfleet:local",
-                  DIR="/app" if mode == "oci" else "/opt/pyfleet")
+                  DIR="/opt/pyfleet")
     for key, value in values.items():
         template = template.replace("{{"+key+"}}", html.escape(value))
     if "{{" in template:
@@ -112,6 +112,8 @@ def merge(notes, labels, ct, mode, ip):
     for tag in ("pyfleet", "python", "lxc", mode):
         if tag not in tags:
             tags.append(tag)
+    if mode == "oci":
+        return notes, ";".join(tags)
     card = render(ct, mode, ip)
     block = f"{BEGIN}\n{card}\n{END}"
     if BEGIN in notes or END in notes:
@@ -156,7 +158,10 @@ def sync(ct, pid, mode, dry):
         return
     if config(ct) != cfg or command("lxc-info","-n",ct,"-pH") != str(pid):
         raise RuntimeError("Configuration changed during sync")
-    command("pct","set",ct,"--description",new,"--tags",tags)
+    changes = ["--tags", tags] if tags != labels else []
+    if notes != new:
+        changes.extend(["--description", new])
+    command("pct", "set", ct, *changes)
     saved = config(ct)
     if unquote(saved.get("description","")).strip() != new.strip() or set(saved["tags"].split(";")) != set(tags.split(";")):
         raise RuntimeError("Verification failed")

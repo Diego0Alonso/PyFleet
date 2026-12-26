@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import ssl
+import socket
 import secrets
 import time
 from collections import deque
@@ -13,9 +14,10 @@ import threading
 import zipfile
 from pathlib import Path
 
-from tornado import ioloop, web, websocket
+from tornado import httpserver, ioloop, iostream, web, websocket
 
 import manager
+import migration
 import lan_https
 from security import Vault, VAULT, provision
 
@@ -39,6 +41,62 @@ def origin(request, domain, lan=()):
     if request.host_name in ("127.0.0.1", "localhost"):
         return "http://" + request.host
     return None
+
+
+class RedirectOnly(web.RequestHandler):
+    """Plain HTTP has no routes into the panel or its authentication logic."""
+
+    def prepare(self):
+        target = origin(self.request, "", self.settings["lan"])
+        uri = self.request.uri
+        self.set_header("Cache-Control", "no-store")
+        if not target:
+            self.set_status(403)
+        elif self.request.method not in ("GET", "HEAD") or self.request.headers.get("Upgrade"):
+            self.set_status(400)
+        elif not uri.startswith("/") or uri.startswith("//") or "\\" in uri:
+            self.set_status(400)
+        else:
+            self.set_status(307)
+            self.set_header("Location", target + uri)
+        self.finish()
+
+
+class LanServer(httpserver.HTTPServer):
+    def initialize(self, fleet, tls, **options):
+        super().initialize(fleet, **options)
+        self.tls = tls
+        redirect = web.Application([(r"/.*", RedirectOnly)], lan=fleet.lan,
+                                   log_function=lambda handler: None)
+        self.plain = httpserver.HTTPServer(
+            redirect, no_keep_alive=True, max_body_size=0, max_header_size=16384,
+            idle_connection_timeout=5, body_timeout=5,
+        )
+
+    async def handle_stream(self, stream, address):
+        # Peek without consuming the TLS ClientHello or buffering it in Tornado.
+        loop = ioloop.IOLoop.current()
+        ready = asyncio.Event()
+        sock = stream.socket
+        try:
+            async with asyncio.timeout(10):
+                loop.add_handler(sock, lambda *_: ready.set(), loop.READ)
+                try:
+                    await ready.wait()
+                    first = sock.recv(1, socket.MSG_PEEK)
+                finally:
+                    loop.remove_handler(sock)
+                if first == b"\x16":
+                    secure = await stream.start_tls(server_side=True, ssl_options=self.tls)
+                    super().handle_stream(secure, address)
+                elif first.isupper():
+                    self.plain.handle_stream(stream, address)
+                else:
+                    stream.close()
+        except (OSError, iostream.StreamClosedError):
+            # start_tls transfers ownership of the socket to the SSL stream.
+            if stream.socket is not None:
+                stream.close()
 
 
 class Handler(web.RequestHandler):
@@ -73,7 +131,7 @@ class Handler(web.RequestHandler):
             self.set_status(401)
             self.finish(dict(error="Sign in to continue."))
 
-    async def login(self, body):
+    def allow_attempt(self):
         fleet = self.application
         if len(self.request.body) > 8192:
             raise web.HTTPError(413)
@@ -83,8 +141,15 @@ class Handler(web.RequestHandler):
             fleet.attempts.popleft()
         if len(fleet.attempts) >= 60 or sum(addr == ip for _, addr in fleet.attempts) >= 6:
             self.set_status(429)
-            return self.finish(dict(error="Too many attempts. Wait one minute."))
+            self.finish(dict(error="Too many attempts. Wait one minute."))
+            return False
         fleet.attempts.append((now, ip))
+        return True
+
+    async def login(self, body):
+        fleet = self.application
+        if not self.allow_attempt():
+            return
         if self.request.path == "/register":
             async with fleet.registration:
                 if fleet.vault or fleet.account_path.exists() or any(manager.DATA.glob("*/service.json")):
@@ -130,10 +195,10 @@ class Handler(web.RequestHandler):
 
     async def post(self, path):
         try:
-            if path == "services" and self.request.headers.get("Content-Type") == "application/octet-stream":
+            if path in ("services", "restore") and self.request.headers.get("Content-Type") == "application/octet-stream":
                 raw = memoryview(self.request.body)
                 offset = 4 + int.from_bytes(raw[:4], "big")
-                if not 4 < offset <= min(len(raw), 4 * 1024**2) or len(raw)-offset > manager.LIMIT:
+                if not 4 < offset <= min(len(raw), 4 * 1024**2) or len(raw)-offset > manager.LIMIT + (64 if path == "restore" else 0):
                     raise ValueError("Invalid upload or size over 100 MiB")
                 body = json.loads(bytes(raw[4:offset]))
                 if not 1 <= len(body["files"]) <= 1000:
@@ -156,7 +221,12 @@ class Handler(web.RequestHandler):
                 self.clear_cookie(self.application.cookie, path="/", secure=bool(self.application.domain or self.application.lan))
                 self.application.broadcast()
                 return self.finish(dict(ok=True))
-            if path == "services":
+            if path == "restore":
+                async with self.application.verifying:
+                    service = await asyncio.to_thread(migration.restore_service, body["files"][0]["data"],
+                                                      body["password"], self.application.vault)
+                self.application.register(service)
+            elif path == "services":
                 service = await asyncio.to_thread(manager.create, body, self.application.vault)
                 self.application.register(service)
                 if body.get("start"):
@@ -164,6 +234,17 @@ class Handler(web.RequestHandler):
             else:
                 key, action = path.split("/")
                 service = services[key]
+                if action == "export":
+                    if not self.allow_attempt():
+                        return
+                    vault = self.application.vault
+                    async with self.application.verifying:
+                        if not await asyncio.to_thread(vault.verify, vault.account["username"], body["admin"]):
+                            raise ValueError("Incorrect administrator password")
+                        data = await asyncio.to_thread(migration.export_service, service, body["password"])
+                    self.set_header("Content-Type", "application/octet-stream")
+                    self.set_header("Content-Disposition", 'attachment; filename="service.pyfleet"')
+                    return self.finish(data)
                 if action == "files":
                     return self.finish(await asyncio.to_thread(service.files, body))
                 if action == "settings":
@@ -342,7 +423,9 @@ async def main():
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(cert, key)
     fleet = Fleet(Vault() if VAULT.exists() else None, domain, lan)
-    server = fleet.listen(port, os.getenv("BIND", "127.0.0.1"), ssl_options=tls, max_body_size=manager.LIMIT + 4 * 1024**2, max_buffer_size=manager.LIMIT + 5 * 1024**2)
+    limits = dict(max_body_size=manager.LIMIT + 4 * 1024**2, max_buffer_size=manager.LIMIT + 5 * 1024**2)
+    server = LanServer(fleet, tls, **limits) if tls else httpserver.HTTPServer(fleet, **limits)
+    server.listen(port, os.getenv("BIND", "127.0.0.1"))
     done = asyncio.Event()
     signal.signal(signal.SIGTERM, lambda *_: fleet.loop.call_soon_threadsafe(done.set))
     address = fleet.domain or next(iter(lan), "")

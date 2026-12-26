@@ -48,9 +48,11 @@ Set `PYFLEET_PACKAGES=requests,httpx,pillow` to customize the package picker. Th
 
 ## Managing services
 
-- **Console** streams stdout and stderr, keeps the latest 500 lines in memory, and reconnects automatically. **Pause output** freezes the view while the process continues. **Send** writes a line to stdin for scripts that read it.
+- **Console** streams stdout and stderr, keeps the latest 500 lines in memory, and reconnects automatically. **Pause output** freezes the view while the process continues. **Hide input** hides the command bar and the browser remembers this preference. **Send** writes a line to stdin for scripts that read it.
 - **Metrics** show the main process’s CPU and resident memory every second. 100% CPU represents one core. Running means the process is alive, regardless of external connectivity.
-- **Files** lets you create, edit, and delete UTF-8 text files up to 1 MiB. Restart after changing code.
+- **Files** lets you create, edit, and delete UTF-8 source code up to 1 MiB. Images and data files such as JSON stay outside the editor. Restart after changing code.
+- **Migration**. Stop the service, save changes, then open **Settings → Export encrypted service**. Enter the administrator password and choose a separate 12–256 character migration password. The `.pyfleet` file includes project files, persistent data, settings, variables and secrets. The limit is 100 MiB including metadata and 10,000 entries without links. The panel account, virtual environment, home directory and console logs are excluded.
+- On the destination, select **New service → Restore .pyfleet** and enter the migration password. The restored service has a new ID and stays stopped. Its startup policy applies on the next panel restart. The destination must support the Python version and packages.
 - **Settings** includes automatic startup and restart on failure. Both are off by default. Failed processes retry after 1, 2, 4, 8 seconds and so on up to 60 seconds. **Stop** cancels retries.
 
 ## Environment variables and secrets

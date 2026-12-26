@@ -43,6 +43,7 @@ Abrir-PyFleet.cmd
 *.tgz
 *.zip
 *.bak
+*.pyfleet
 *.tmp
 *.sqlite*
 *.db

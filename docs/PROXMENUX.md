@@ -2,9 +2,11 @@
 
 English · [Español](PROXMENUX.es.md) · [PyFleet](../README.md)
 
-Run the OCI image in an application LXC with its own IP and two persistent volumes. This deployment does not require Docker inside the LXC. For Docker inside a Linux LXC, use the [Compose instructions](../README.md#quick-start). Both deployment types support automatic Proxmox notes.
+Run the OCI image in an application LXC with its own IP and two persistent volumes. This deployment does not require Docker inside the LXC. For Docker inside a Linux LXC, use the [Compose instructions](../README.md#quick-start).
 
-## Automatic notes and tags
+## Docker notes and optional tags
+
+ProxMenux manages OCI notes. The PyFleet helper generates cards only for Docker and maintains tags in both modes.
 
 Copy the project to the Proxmox node and run these commands as root from the project directory. Install once on each node that may run PyFleet, before or after deploying the panel.
 
@@ -33,13 +35,13 @@ On Linux AMD64, use `ghcr.io/diego0alonso/pyfleet:latest` in OCI Manager. The te
 
 ## Install with ProxMenux
 
-1. In **OCI manager Apps**, choose **Install an image that is not in the catalog**. Paste the entire [Compose file](../deploy/proxmox/compose.proxmenux.yaml). Importing just the image name skips the LAN and shared memory settings.
-2. Check the preview for `shm_size: 128m` (a private tmpfs at `/dev/shm`), `PYFLEET_LAN_IPS: auto` and two independent managed volumes at `/data` and `/vault`. Use an unprivileged LXC with 2 cores, 2 GiB of RAM and a private IPv4 address on `eth0` via DHCP or static configuration. If the preview drops the shared memory mount, update ProxMenux before installing.
+1. In **OCI manager Apps**, choose **Install an image that is not in the catalog**, select the image reference option and paste `ghcr.io/diego0alonso/pyfleet:latest`.
+2. Check that the preview includes persistent volumes at `/data` and `/vault`. Use an unprivileged LXC with 2 cores, 2 GiB RAM and a private IPv4 address on `eth0` via DHCP or static configuration. If your version omits the volumes or blocks the shared memory mount, import the [Compose file](../deploy/proxmox/compose.proxmenux.yaml) with `shm_size: 128m`.
 3. Start the LXC. From a trusted device on the same /24, open **https://LXC_IP:8080** and register immediately. The first account becomes administrator. The self-signed certificate will trigger a browser warning. Verify the certificate fingerprint through a trusted channel before entering credentials.
 
 ### What happens at startup
 
-ProxMenux mounts shared memory. PyFleet assigns only the two volume roots to UID and GID 10001. It waits up to 60 seconds for a private address, then stores a unique key and certificate in `/vault/auto-https`. No host script is needed for HTTPS. The notes and tags helper is optional.
+PyFleet detects LXC, enables LAN HTTPS and reuses the tmpfs at `/dev/shm`. If missing, it attempts to mount tmpfs and stops if it cannot keep secrets in memory. PyFleet assigns only the two volume roots to UID and GID 10001. It waits up to 60 seconds for a private address, then stores a unique key and certificate in `/vault/auto-https`. No host script is needed for HTTPS. The notes and tags helper is optional.
 
 Reserve the DHCP address. Restart the LXC after an IP change. At startup PyFleet issues a certificate for the detected address if needed and renews generated certificates with less than 30 days left. Restart at least once during that window. A complete `/vault/lan.crt` and `/vault/lan.key` pair overrides automatic certificates. Manage that pair yourself, including its IP SAN, validity and read permissions for UID 10001.
 
@@ -47,4 +49,4 @@ Restore both volumes before starting a migration. For a reverse proxy, remove `P
 
 ### Check the installation
 
-Upload [examples/playwright](../examples/playwright), select **Playwright + Chromium** and Python 3.12, and use `--estado /data/state.json` as the arguments. Run twice and check **Files → Persistent data**. The process stops after saving its state.
+Upload [examples/playwright](../examples/playwright), select **Playwright + Chromium** and Python 3.12, and use `--estado /data/state.json` as the arguments. Run twice and check that `runs` increases from 1 to 2 in **Console**. The process stops after saving its state.

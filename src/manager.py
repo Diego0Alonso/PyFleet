@@ -24,6 +24,35 @@ LIMIT = 100 * 1024 * 1024
 WINDOWS = os.name == "nt"
 
 
+CODE_EXTENSIONS = set(".py .pyw .pyi .pyx .js .mjs .cjs .ts .jsx .tsx .html .css .scss .sql .sh .ps1 .bat .cmd .c .h .cpp .hpp .rs .go .java .php .rb .lua .jinja .jinja2 .j2 .vue .svelte".split())
+
+
+def code_file(path):
+    return path.suffix.lower() in CODE_EXTENSIONS and "__pycache__" not in path.parts
+
+
+def editable_bytes(path):
+    if not path.is_file() or path.stat().st_size > 1024**2:
+        raise ValueError("Only UTF-8 text files up to 1 MiB can be edited")
+    with path.open("rb") as stream:
+        content = stream.read(1024**2 + 1)
+    if b"\0" in content or len(content) > 1024**2:
+        raise ValueError("Binary file")
+    content.decode("utf8")
+    return content
+
+
+def editable_paths(root):
+    for path in root.rglob("*"):
+        if not code_file(path) or path.is_symlink() or path.is_junction():
+            continue
+        try:
+            editable_bytes(path)
+        except (OSError, ValueError):
+            continue
+        yield path.relative_to(root).as_posix()
+
+
 def unpack(files, root):
     total = count = 0
 
@@ -61,7 +90,7 @@ def unpack(files, root):
             save(name, raw)
 
 
-def create(payload, vault):
+def create(payload, vault, restore=None):
     name = payload["name"].strip()
     if not 1 <= len(name) <= 70:
         raise ValueError("Enter a name up to 70 characters long")
@@ -70,7 +99,10 @@ def create(payload, vault):
     folder.mkdir(mode=0o700, parents=True)
     root.mkdir()
     try:
-        unpack(payload["files"], root)
+        if restore:
+            restore(folder)
+        else:
+            unpack(payload["files"], root)
         scripts = sorted(p.relative_to(root).as_posix() for p in root.rglob("*.py") if p.is_file())
         entry = payload.get("entry", "").strip()
         if not scripts:
@@ -209,12 +241,11 @@ class Service:
                         raise ValueError("Links are not allowed")
                 if not path.resolve().is_relative_to(root.resolve()):
                     raise ValueError("Path outside project")
+                if not code_file(path):
+                    raise ValueError("Only source code files are allowed")
+                if op != "create":
+                    content = editable_bytes(path)
                 if op == "read":
-                    if not path.is_file() or path.stat().st_size > 1024**2:
-                        raise ValueError("Only UTF-8 text files up to 1 MiB can be edited")
-                    content = path.read_bytes()
-                    if b"\0" in content:
-                        raise ValueError("Binary file")
                     return dict(text=content.decode("utf8"), version=hashlib.sha256(content).hexdigest())
                 if op == "delete":
                     if not storage and path == root / self.entry:
@@ -222,6 +253,8 @@ class Service:
                     path.unlink()
                 elif op in ("create", "write"):
                     raw = body["text"].encode("utf8")
+                    if b"\0" in raw:
+                        raise ValueError("Binary file")
                     if len(raw) > 1024**2:
                         raise ValueError("Maximum 1 MiB")
                     if op == "create":
@@ -229,15 +262,14 @@ class Service:
                         with path.open("xb") as out:
                             out.write(raw)
                     else:
-                        if hashlib.sha256(path.read_bytes()).hexdigest() != body["version"]:
+                        if hashlib.sha256(content).hexdigest() != body["version"]:
                             raise ValueError("File changed. Reopen it before saving")
                         temp = path.with_name(uuid.uuid4().hex)
                         temp.write_bytes(raw)
                         temp.replace(path)
                 else:
                     raise ValueError("Unknown operation")
-            return dict(paths=sorted(p.relative_to(root).as_posix() for p in root.rglob("*")
-                        if p.is_file() and not p.is_symlink() and "__pycache__" not in p.parts))
+            return dict(paths=sorted(editable_paths(root)))
 
     def sample(self):
         with self.lock:
